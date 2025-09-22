@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Temperature & Humidity Chart()JSON</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom"></script>
+
+    <style>
+      body {
+        font-family: arial, sans-serif;
+      }
+      canvas {
+        background-color: #fff;
+        border: 1px solid #eee;
+      }
+      .container {
+        width: 900px;
+        margin: 20px auto;
+        text-align: center;
+      }
+      h2 {
+        text-align: center;
+        color: #0b5ed7;
+      }
+      .btn-group {
+        margin-bottom: 15px;
+      }
+      .btn-group button {
+        margin: 5px;
+        padding: 6px 12px;
+        border: 1px solid #0b5ed7;
+        background: white;
+        color: #0b5ed7;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      .btn-group button:hover {
+        background: #0b5ed7;
+        color: white;
+      }
+
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h2>Line Chart</h2>
+      <div class="btn-group">
+        <button onclick="setTimeUnit('hour')">Hours</button>
+        <button onclick="setTimeUnit('day')">Day</button>
+        <button onclick="setTimeUnit('week')">Week</button>
+        <button onclick="setTimeUnit('month')">Month</button>
+        <button onclick="setTimeUnit('year')">Year</button>
+      </div>
+
+      <canvas id="chart" width="900" height="400"></canvas>
+    </div>
+    <script>
+        let chart;
+      fetch("linechartdata.json")
+        .then((res) => res.json())
+        .then((records) => {
+          const roomPoints = [];
+          const setPoints = [];
+          const humidityPoints = [];
+          const heaterMarkers = [];
+          const overrideMarkers = [];
+          const workingHeatingDots = [];
+
+          for (const r of records) {
+            const t = r.timestamp; // Get the timestamp (X value).
+            if (r.room_temp !== null) roomPoints.push({ x: t, y: r.room_temp }); // If room_temp exists, add to a roomPoints {x :t, y: value} format is required by chart.js for time series.
+            if (r.set_temp !== null) setPoints.push({ x: t, y: r.set_temp }); // If set_temp exists, add to a setPoints {x :t, y: value} format is required by chart.js for time series.
+            if (r.humidity !== null)
+              humidityPoints.push({ x: t, y: r.humidity }); // If humidity exists, add to a humidityPoints {x :t, y: value} format is required by chart.js for time series.
+            if (r.heating) {
+              const y = r.room_temp ?? r.set_temp;
+              if (y !== null) heaterMarkers.push({ x: t, y }); // If heating is true → find the temp (room or set). & Push red dot at that X,Y.
+            }
+            if (r.override) {
+              const y = r.room_temp ?? r.set_temp;
+              if (y !== null) overrideMarkers.push({ x: t, y }); // If override is true → find the temp (room or set). & Push red dot at that X,Y.
+            }
+            if (r.working_hours && r.heating) {
+              workingHeatingDots.push({ x: t, y: 10 }); // If working_hours & heating is true →  Push black dot at  (time, y=10).
+            }
+          }
+
+        chart =  new Chart(document.getElementById("chart"), {
+            type: "line",
+            data: {
+              datasets: [
+                {
+                  label: "Room Temp (°C)", // label → Name shown in legend.
+                  data: roomPoints, // Array of {x: time, y: value}.
+                  borderColor: "steelblue", //Line color
+                  backgroundColor: "rgba(70,130,180,0.1)", // Fills under the line
+                  yAxisID: "y", //Tells Chart.js to use left Y-axis.
+                  tension: 0.4, //Makes line curvy (smooth).
+                  borderWidth: 2, //Thick line.
+                  pointRadius: 0, //No dots on line (keeps clean).
+                },
+                {
+                  label: "Set Temp (°C)",
+                  data: setPoints,
+                  borderColor: "orange",
+                  yAxisID: "y",
+                  borderDash: [6, 4], // Takes an array [dashLenght, gapLenght] draw aline 6pxline, thenleave a 4pxgap, then repaet
+                  tension: 0.4,
+                  borderWidth: 2,
+                  pointRadius: 0,
+                },
+                {
+                  label: "Humidity (%)",
+                  data: humidityPoints,
+                  borderColor: "green",
+                  backgroundColor: "rgba(0,128,0,0.1)",
+                  yAxisID: "y2", //Uses right Y-axis.
+                  tension: 0.3,
+                  borderWidth: 1.5,
+                  pointRadius: 0,
+                },
+                {
+                  label: "Heater ON",
+                  data: heaterMarkers,
+                  type: "scatter", //Scatter chart (just points, no lines).
+                  showLine: false,
+                  pointRadius: 4,
+                  pointBackgroundColor: "red",
+                  yAxisID: "y",
+                  borderWidth:1,
+                },
+                {
+                  label: "Override Active",
+                  data: overrideMarkers,
+                  type: "scatter",
+                  showLine: false,
+                  pointStyle: "triangle",
+                  pointRadius: 6,
+                  pointBackgroundColor: "orange",
+                  yAxisID: "y",
+                },
+                {
+                  label: "Working+Heating",
+                  data: workingHeatingDots,
+                  type: "scatter",
+                  showLine: false,
+                  pointRadius: 3,
+                  pointBackgroundColor: "black",
+                  yAxisID: "y",
+                },
+              ],
+            },
+            options: {
+              responsive: true, //Chart resizes when window resizes.
+              interaction: { mode: "index", intersect: false }, //When hovering, show all values at that time, not just one.
+              plugins: {
+                title: {
+                  display: true,
+                  text: "Room Temp, Set Temp & Humidity",
+                },
+                legend: { position: "bottom", boxWidth: 15, padding: 10 },
+                zoom: {
+                  pan: { enabled: true, mode: "x" },
+                  zoom: {
+                    wheel: { enabled: true },
+                    pinch: { enabled: true },
+                    mode: "x",
+                  },
+                },
+              },
+              scales: {
+                x: {
+                  type: "time", // Interprets X-axis values as dates/times.
+                  time: { unit: "hour", tooltipFormat: "PPpp" }, // Groups ticks by hour.
+                  title: { display: true, text: "Date & Time" }, // Shows full date+time when hovering.
+                  grid: { color: "#eee" },
+                },
+                y: {
+                  min: 10, // Ranges: 10-25°C.
+                  max: 25,
+                  position: "left",
+                  title: { display: true, text: "Temperature (°C)" },
+                  grid: { color: "#f3f3f3" },
+                },
+                y2: {
+                  position: "right",
+                  grid: { drawOnChartArea: false },
+                  title: { display: true, text: "Humidity (%)" },
+                },
+              },
+            },
+          });
+        })
+        .catch((err) => console.error("Error loading JSON:", err));
+        // Function to update time unit dynamically
+      function setTimeUnit(unit) {
+        chart.options.scales.x.time.unit = unit;
+        chart.update();
+      }
+    </script>
+  </body>
+</html>

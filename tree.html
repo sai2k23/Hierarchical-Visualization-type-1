@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Organization Tree (Standalone)</title>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; }
+    svg { border: 1px solid #eee; display: block; margin: 20px auto; }
+    text { font-size: 10px; }
+  </style>
+</head>
+<body>
+  <h2 style="text-align:center">Tree Hierarchical Visualization (D3.js)</h2>
+  <svg width="800" height="500"></svg>
+
+  <script>
+    // Directly embed hierarchical data (no DB)
+    const rootData = {
+      name: "CEO",
+      children: [
+        {
+          name: "CTO",
+          children: [
+            {
+              name: "Dev Manager",
+              children: [
+                { name: "Developer 1" },
+                { name: "Developer 2" }
+              ]
+            },
+            { name: "QA Manager" }
+          ]
+        },
+        {
+          name: "CFO",
+          children: [
+            { name: "Accountant 1" },
+            { name: "Accountant 2" }
+          ]
+        },
+        {
+          name: "COO",
+          children: [
+            { name: "Operations 1" }
+          ]
+        }
+      ]
+    };
+
+    // Setup SVG
+    const svg = d3.select('svg');
+    const width = +svg.attr('width');
+    const height = +svg.attr('height');
+
+    // Create hierarchy + tree layout
+    const root = d3.hierarchy(rootData);
+    const tree = d3.tree().size([width - 160, height - 120]);
+    tree(root);
+
+    // Draw links (lines)
+    svg.append('g')
+      .selectAll('line')
+      .data(root.links())
+      .enter()
+      .append('line')
+      .attr('x1', d => d.source.x + 80)
+      .attr('y1', d => d.source.y + 40)
+      .attr('x2', d => d.target.x + 80)
+      .attr('y2', d => d.target.y + 40)
+      .attr('stroke', '#999');
+
+    // Draw nodes (circles + labels)
+    const nodes = svg.append('g')
+      .selectAll('g')
+      .data(root.descendants())
+      .enter()
+      .append('g')
+      .attr('transform', d => `translate(${d.x + 80},${d.y + 40})`);
+
+    nodes.append('circle').attr('r', 6).attr('fill', 'steelblue');
+    nodes.append('text').attr('x', 10).attr('y', 4).text(d => d.data.name);
+  </script>
+</body>
+</html>
